@@ -28,6 +28,11 @@ public struct PoolSet has copy, drop {
     last_reward_block: u256
 }
 
+public struct DevSet has copy, drop {
+    old_dev: address,
+    new_dev: address
+}
+
 
 public struct UserInfo has copy, store {
     amount: u256,
@@ -141,7 +146,15 @@ public fun set(_hat: &TheChefOwnerHat, chef: &mut TheChef, pid: u64, alloc_point
         last_reward_block: 0u256
     });
 }
-public fun dev(_dev: address) {}
+
+public fun dev(_hat: &TheChefOwnerHat, chef: &mut TheChef, dev: address) {
+    event::emit(DevSet {
+        old_dev: chef.dev_address,
+        new_dev: dev
+    });
+
+    chef.dev_address = dev;
+}
 
 
 ///////////////////////////////////////////////////////////////////////////////////////
