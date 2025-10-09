@@ -116,7 +116,7 @@ public fun add<StakedToken: store>(_hat: &TheChefOwnerHat, chef: &mut TheChef, a
     };
 
     chef.pool_info.push_back(pool_info);
-    let pool_index = pool_length() - 1;
+    let pool_index = pool_length(chef) - 1;
     
     chef.pool_token_types.insert(pool_index, staked_token_type);
 
@@ -161,8 +161,9 @@ public fun dev(_hat: &TheChefOwnerHat, chef: &mut TheChef, dev: address) {
 ////////////////////////////// Getters Functions /////////////////////////////////////
 /// ///////////////////////////////////////////////////////////////////////////////// 
 public fun pending_reward(_pid: u256, _user: address) {}
-public fun pool_length(): u64 {
-    0
+
+public fun pool_length(chef: &TheChef): u64 {
+    vector::length(&chef.pool_info)
 }
 
 
