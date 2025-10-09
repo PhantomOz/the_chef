@@ -77,11 +77,13 @@ public fun initialize(_hat: &TheChefOwnerHat, chef: &mut TheChef, reward_token: 
         reward_token: chef.reward_token,
         start_block: chef.start_block
     });
-    
+
     true
 }
 
-public fun deposit(_pid: u256, _amount: u256) {}
+public fun deposit(chef: &mut TheChef, token: &mut coin pid: u256, amount: u256, ctx: &mut TxContext) {
+    
+}
 
 public fun withdraw(_pid: u256, _amount: u256) {}
 
