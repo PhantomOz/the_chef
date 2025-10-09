@@ -1,13 +1,12 @@
-module the_chef::token;
+module the_chef::usdc;
 
-use std::option;
 use sui::coin::{Self, Coin, TreasuryCap};
 use sui::transfer;
 use sui::tx_context::{Self, TxContext};
 
 public struct USDC has drop {}
 
-fun init(witness: USDC, ctx: &TxContext) {
+fun init(witness: USDC, ctx: &mut TxContext) {
     let (treasury_cap, metadata) = coin::create_currency(
         witness,
         6,                       
@@ -21,7 +20,7 @@ fun init(witness: USDC, ctx: &TxContext) {
     
     transfer::public_transfer(treasury_cap, ctx.sender());
 
-    transfer::freeze_object(metadata);
+    transfer::public_freeze_object(metadata);
 }
 
 

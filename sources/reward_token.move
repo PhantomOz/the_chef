@@ -1,13 +1,12 @@
-module the_chef::reward_token;
+module the_chef::chef;
 
-use std::option;
 use sui::coin::{Self, Coin, TreasuryCap};
 use sui::transfer;
-use sui::tx_context::{Self, TxContext};
+use sui::tx_context::TxContext;
 
 public struct CHEF has drop {}
 
-fun init(witness: CHEF, ctx: &TxContext) {
+fun init(witness: CHEF, ctx: &mut TxContext) {
     let (treasury_cap, metadata) = coin::create_currency(
         witness,
         18,                       
@@ -21,7 +20,7 @@ fun init(witness: CHEF, ctx: &TxContext) {
     
     transfer::public_transfer(treasury_cap, ctx.sender());
 
-    transfer::freeze_object(metadata);
+    transfer::public_freeze_object(metadata);
 }
 
 
