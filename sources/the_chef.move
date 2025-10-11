@@ -48,6 +48,12 @@ public struct Withdraw has copy, drop {
     amount: u64
 }
 
+public struct EmergencyWithdraw has copy, drop {
+    user: address,
+    pool_id: u64,
+    amount: u64
+}
+
 
 public struct StakedCoin<StakedToken: store> has key, store {
     id: UID,
@@ -192,7 +198,22 @@ public fun withdraw<StakedToken: store>(chef: &mut TheChef, pid: u64, token_to_w
 public fun update_pool(_pid: u256) {}
 
 // Withdraw without caring about rewards. EMERGENCY ONLY.
-public fun emergency_withdraw(_pid: u256) {}
+public fun emergency_withdraw<StakedToken: store>(chef: &mut TheChef, pid: u64, ctx: &mut TxContext) {
+    let sender = ctx.sender();
+
+    let pool_users = vec_map::get_mut(&mut chef.user_info, &pid);
+    let user = vec_map::get_mut(pool_users, &sender);
+    let amount_to_withdraw = user.amount;
+    user.amount = 0u64;
+    user.reward_debt = 0u64;
+
+    //@audit-info transfer staked tokens back to user
+    event::emit(EmergencyWithdraw {
+        user: sender,
+        pool_id: pid,
+        amount: amount_to_withdraw
+    });
+}
 
 public fun mass_update_pool() {}
 
