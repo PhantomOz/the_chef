@@ -6,6 +6,8 @@ use sui::transfer;
 use sui::tx_context::TxContext;
 use sui::event;
 use std::type_name::{Self, TypeName};
+use sui::coin::{Self, Coin};
+
 
 
 public struct Initialized has copy, drop {
@@ -34,15 +36,24 @@ public struct DevSet has copy, drop {
 }
 
 
+
+public struct StakedCoin<StakedToken: store> has key, store {
+    id: UID,
+    pool_id: u64,
+    owner: address,
+    coin: Coin<StakedToken>,
+}
+
+
 public struct UserInfo has copy, store {
-    amount: u256,
-    reward_debt: u256,
+    amount: u64,
+    reward_debt: u64,
 }
 
 public struct PoolInfo has copy, store, drop {
     alloc_point: u256,
     last_reward_block: u256,
-    acc_reward_per_share: u256,
+    acc_reward_per_share: u64,
 }
 
 public struct TheChefOwnerHat has key {
@@ -60,6 +71,9 @@ public struct TheChef has key, store {
 }
 
 const ALREADY_INIT:u64 = 0;
+const E_WRONG_TOKEN_FOR_POOL:u64 = 1;
+
+const POINTS_MULTIPLIER:u64 = 1_000_000_000_000u64;
 
 
 fun init(ctx: &mut TxContext) {
@@ -81,8 +95,45 @@ fun init(ctx: &mut TxContext) {
 }
 
 
-public fun deposit<StakedToken: store>(chef: &mut TheChef, pid: u256, amount: u256, ctx: &mut TxContext) {
-    
+public fun deposit<StakedToken: store>(chef: &mut TheChef, pid: u64, token: Coin<StakedToken>, ctx: &mut TxContext) {
+    let deposited_type = type_name::get<StakedToken>();
+
+    let required_type = vec_map::get(&chef.pool_token_types, &pid);
+
+    assert!(*required_type == deposited_type, E_WRONG_TOKEN_FOR_POOL);
+
+    //@audit-info update pool
+
+    let sender = ctx.sender();
+    let amount_to_deposit = coin::value(&token);
+    let pool_users = vec_map::get_mut(&mut chef.user_info, &pid);
+    let pool = vector::borrow(&chef.pool_info, pid);
+
+    if(vec_map::contains(pool_users, &sender)) {
+        let user = vec_map::get_mut(pool_users, &sender);
+        let pending = (user.amount * pool.acc_reward_per_share / POINTS_MULTIPLIER) - user.reward_debt;
+        
+        if(pending > 0u64) {
+            //@audit-info transfer pending rewards
+        };
+
+        user.amount = user.amount + amount_to_deposit;
+        user.reward_debt = (user.amount * pool.acc_reward_per_share) / POINTS_MULTIPLIER;
+    } else {
+        let user = UserInfo {
+            amount: amount_to_deposit,
+            reward_debt: (amount_to_deposit * pool.acc_reward_per_share) / POINTS_MULTIPLIER
+        };
+        vec_map::insert(pool_users, sender, user);
+    };
+
+    transfer::public_transfer(StakedCoin<StakedToken> {
+        id: object::new(ctx),
+        pool_id: pid,
+        owner: sender,
+        coin: token
+    }, ctx.sender());
+
 }
 
 public fun withdraw(_pid: u256, _amount: u256) {}
@@ -112,7 +163,7 @@ public fun add<StakedToken: store>(_hat: &TheChefOwnerHat, chef: &mut TheChef, a
     let pool_info = PoolInfo {
         alloc_point,
         last_reward_block: 0u256,
-        acc_reward_per_share: 0u256
+        acc_reward_per_share: 0u64
     };
 
     chef.pool_info.push_back(pool_info);
