@@ -35,6 +35,12 @@ public struct DevSet has copy, drop {
     new_dev: address
 }
 
+public struct Deposit has copy, drop {
+    user: address,
+    pool_id: u64,
+    amount: u64
+}
+
 
 
 public struct StakedCoin<StakedToken: store> has key, store {
@@ -134,6 +140,11 @@ public fun deposit<StakedToken: store>(chef: &mut TheChef, pid: u64, token: Coin
         coin: token
     }, ctx.sender());
 
+    event::emit(Deposit {
+        user: sender,
+        pool_id: pid,
+        amount: amount_to_deposit
+    });
 }
 
 public fun withdraw(_pid: u256, _amount: u256) {}
