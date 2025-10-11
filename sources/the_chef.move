@@ -42,6 +42,12 @@ public struct Deposit has copy, drop {
 }
 
 
+public struct Withdraw has copy, drop {
+    user: address,
+    pool_id: u64,
+    amount: u64
+}
+
 
 public struct StakedCoin<StakedToken: store> has key, store {
     id: UID,
@@ -78,6 +84,8 @@ public struct TheChef has key, store {
 
 const ALREADY_INIT:u64 = 0;
 const E_WRONG_TOKEN_FOR_POOL:u64 = 1;
+const E_NO_SUCH_POOL:u64 = 2;
+const E_NOT_ENOUGH_TOKENS:u64 = 3;
 
 const POINTS_MULTIPLIER:u64 = 1_000_000_000_000u64;
 
@@ -147,7 +155,39 @@ public fun deposit<StakedToken: store>(chef: &mut TheChef, pid: u64, token: Coin
     });
 }
 
-public fun withdraw(_pid: u256, _amount: u256) {}
+public fun withdraw<StakedToken: store>(chef: &mut TheChef, pid: u64, token_to_withdraw: StakedCoin<StakedToken>, ctx: &mut TxContext) {
+    let sender = ctx.sender();
+    assert!(token_to_withdraw.owner == sender, 0);
+
+    let pool_users = vec_map::get_mut(&mut chef.user_info, &pid);
+    let pool = vector::borrow(&chef.pool_info, pid);
+    let user = vec_map::get_mut(pool_users, &sender);
+
+    //@audit-info update pool
+
+    let pending = (user.amount * pool.acc_reward_per_share / POINTS_MULTIPLIER) - user.reward_debt;
+
+    if(pending > 0u64) {
+        //@audit-info transfer pending rewards
+    };
+
+    let amount_to_withdraw = coin::value(&token_to_withdraw.coin);
+    assert!(user.amount >= amount_to_withdraw, E_NOT_ENOUGH_TOKENS);
+
+    user.amount = user.amount - amount_to_withdraw;
+    user.reward_debt = (user.amount * pool.acc_reward_per_share) / POINTS_MULTIPLIER;
+
+    let StakedCoin { id, pool_id: _, owner: _, coin } = token_to_withdraw;
+    object::delete(id);
+
+    transfer::public_transfer(coin, sender);
+
+    event::emit(Withdraw {
+        user: sender,
+        pool_id: pid,
+        amount: amount_to_withdraw
+    });
+}
 
 public fun update_pool(_pid: u256) {}
 
